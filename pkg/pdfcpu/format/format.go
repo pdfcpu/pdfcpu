@@ -25,11 +25,17 @@ import (
 )
 
 // Text returns a string with resolved place holders for pageNr, pageCount, timestamp or pdfcpu version.
+//
+// A "%" that starts no place holder prints as itself ("8.25%", "100% cotton"), and "%%" prints one
+// "%" and starts nothing, so a caller escapes any text it wants printed as written by doubling its
+// percents ("50%%p" prints "50%p"). Upstream drops a lone "%" and leaves "%%" open, so "%%p" printed a
+// page number.
 func Text(text, timeStampFormat string, pageNr, pageCount int) (string, bool) {
 	// replace  %p{off} with $off + pageNr+ eg. %p10 -> 10 + pageNr
 	//			%P with pageCount
 	//			%t with timestamp
 	//			%v with pdfcpu version
+	//			%% with %
 	var (
 		bb         []byte
 		hasPercent bool
@@ -50,7 +56,10 @@ func Text(text, timeStampFormat string, pageNr, pageCount int) (string, bool) {
 		}
 		if text[i] == '%' {
 			if hasPercent {
+				// "%%": one literal percent, and no place holder follows.
 				bb = append(bb, '%')
+				hasPercent = false
+				continue
 			}
 			hasPercent = true
 			continue
@@ -77,8 +86,13 @@ func Text(text, timeStampFormat string, pageNr, pageCount int) (string, bool) {
 				unique = true
 				continue
 			}
+			// A "%" that starts no place holder is itself.
+			bb = append(bb, '%')
 		}
 		bb = append(bb, text[i])
+	}
+	if hasPercent {
+		bb = append(bb, '%')
 	}
 	if pageNrTag {
 		pageOffset, _ := strconv.Atoi(sb.String())
