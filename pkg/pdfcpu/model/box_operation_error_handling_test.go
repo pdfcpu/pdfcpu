@@ -241,3 +241,57 @@ func TestPageBoundariesAllowsPageWithoutKids(t *testing.T) {
 		t.Fatalf("expected one page with a MediaBox, got %v", pb)
 	}
 }
+
+func TestRectRejectsWrongElementCount(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		a    types.Array
+	}{
+		{name: "empty", a: types.Array{}},
+		{name: "three", a: types.Array{types.Integer(0), types.Integer(0), types.Integer(1)}},
+		{name: "five", a: types.Array{types.Integer(0), types.Integer(0), types.Integer(1), types.Integer(1), types.Integer(0)}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := rect(&XRefTable{}, tt.a)
+			if err == nil || !strings.Contains(err.Error(), "expected 4 elements") {
+				t.Fatalf("expected element count error, got %v", err)
+			}
+		})
+	}
+}
+
+func TestPageDictRejectsMediaBoxWrongLength(t *testing.T) {
+	xRefTable := newXRefTable(NewDefaultConfiguration())
+	pageRef, err := xRefTable.IndRefForObject(1, types.Dict{
+		"Type":     types.Name("Page"),
+		"MediaBox": types.Array{},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	xRefTable.RootDict = types.Dict{"Pages": *pageRef}
+	xRefTable.PageCount = 1
+
+	_, _, _, err = xRefTable.PageDict(t.Context(), 1, false)
+	if err == nil || !strings.Contains(err.Error(), "expected 4 elements, got 0") {
+		t.Fatalf("expected MediaBox rectangle error, got %v", err)
+	}
+}
+
+func TestPageBoundariesRejectsPageCountMismatch(t *testing.T) {
+	xRefTable := newXRefTable(NewDefaultConfiguration())
+	pageRef, err := xRefTable.IndRefForObject(1, types.Dict{
+		"Type":     types.Name("Page"),
+		"MediaBox": types.RectForFormat("A4").Array(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	xRefTable.RootDict = types.Dict{"Pages": *pageRef}
+	xRefTable.PageCount = 0
+
+	_, err = xRefTable.PageBoundaries(t.Context(), nil)
+	if err == nil || !strings.Contains(err.Error(), "index 0 out of range for 0 page boundaries") {
+		t.Fatalf("expected page bounds error, got %v", err)
+	}
+}

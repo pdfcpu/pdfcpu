@@ -2011,6 +2011,10 @@ type InheritedPageAttrs struct {
 }
 
 func rect(xRefTable *XRefTable, a types.Array) (*types.Rectangle, error) {
+	if len(a) != 4 {
+		return nil, fmt.Errorf("expected 4 elements, got %d", len(a))
+	}
+
 	llx, err := xRefTable.DereferenceNumber(a[0])
 	if err != nil {
 		return nil, err
@@ -2931,6 +2935,10 @@ func (xRefTable *XRefTable) resolvePageBoundary(d types.Dict, boxName string) (*
 }
 
 func (xRefTable *XRefTable) collectPageBoundariesForPage(d types.Dict, pb []PageBoundaries, inhMediaBox, inhCropBox *types.Rectangle, rot, p int) error {
+	if p < 0 || p >= len(pb) {
+		return fmt.Errorf("index %d out of range for %d page boundaries", p, len(pb))
+	}
+
 	if inhMediaBox != nil {
 		pb[p].Media = &Box{Rect: inhMediaBox, Inherited: true}
 	}
